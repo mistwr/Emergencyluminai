@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>LUMINAI Emergency</title>
+  <meta name="description" content="LUMIN AI — Guia de sobrevivência offline com mapa de emergência" />
+  <meta name="theme-color" content="#00E5FF" />
+
+  <!-- Leaflet.js - mapa offline OSM -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Marked.js - render markdown nas respostas AI -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     TOP BAR
+═══════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="app-title">LUMINAI <span class="accent">EMERGENCY</span></span>
+  </div>
+  <div class="topbar-right">
+    <button class="icon-btn" id="btnSettings" title="Configurações">⚙</button>
+    <button class="icon-btn" id="btnFilter" title="Filtrar POIs">🗂</button>
+    <button class="icon-btn" id="btnLocate" title="Minha localização">📍</button>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════
+     MAPA
+═══════════════════════════════════════════ -->
+<div id="map"></div>
+
+<!-- ═══════════════════════════════════════════
+     PAINEL INFERIOR — CHAT + CONTROLOS
+═══════════════════════════════════════════ -->
+<div class="bottom-panel" id="bottomPanel">
+
+  <!-- Handle para arrastar -->
+  <div class="panel-handle" id="panelHandle"></div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-tab="chat">⬡ LUMIN AI</button>
+    <button class="tab" data-tab="nearby">📍 Próximo</button>
+    <button class="tab" data-tab="info">ℹ Info</button>
+  </div>
+
+  <!-- TAB: CHAT -->
+  <div class="tab-content active" id="tab-chat">
+    <div class="chat-messages" id="chatMessages">
+      <!-- mensagens injetadas pelo JS -->
+    </div>
+    <div class="chat-input-row">
+      <input
+        type="text"
+        id="chatInput"
+        placeholder="Pergunta ao LUMIN AI... ex: hospital mais próximo"
+        autocomplete="off"
+      />
+      <button id="btnSend">➤</button>
+    </div>
+    <div class="ai-status" id="aiStatus">
+      <span id="aiStatusText">🔴 Ollama desligado — modo regras offline</span>
+      <button id="btnConfigOllama" class="link-btn">Configurar</button>
+    </div>
+  </div>
+
+  <!-- TAB: NEARBY -->
+  <div class="tab-content" id="tab-nearby">
+    <div class="nearby-controls">
+      <select id="nearbyCategory">
+        <option value="all">Todas as categorias</option>
+        <option value="hospital">🏥 Hospitais</option>
+        <option value="shelter">🏠 Abrigos</option>
+        <option value="bunker">🛡️ Bunkers</option>
+        <option value="generator">⚡ Geradores</option>
+        <option value="water">💧 Água</option>
+        <option value="fire">🚒 Bombeiros</option>
+        <option value="police">🚔 Polícia</option>
+        <option value="pharmacy">💊 Farmácias</option>
+        <option value="fuel">⛽ Combustível</option>
+        <option value="food">🥫 Alimentos</option>
+      </select>
+      <button id="btnFindNearest">Encontrar</button>
+    </div>
+    <div class="nearby-list" id="nearbyList"></div>
+  </div>
+
+  <!-- TAB: INFO -->
+  <div class="tab-content" id="tab-info">
+    <div class="info-content">
+      <h3>🛰 LUMINAI Emergency v1.0</h3>
+      <p>Sistema de guia de sobrevivência com IA local e mapa offline.</p>
+      <hr/>
+      <h4>📡 Modo IA</h4>
+      <p><strong>Online:</strong> Liga ao Ollama (Mistral 7B) na tua rede local.<br/>
+      <strong>Offline:</strong> IA de regras embutida — sem internet necessária.</p>
+      <hr/>
+      <h4>🗺 Mapa</h4>
+      <p>OpenStreetMap com <strong>30+ pontos de emergência</strong> em Portugal.<br/>
+      Toca num marcador para detalhes e rota.</p>
+      <hr/>
+      <h4>⚡ Em caso de emergência</h4>
+      <ul>
+        <li>Número de emergência: <strong>112</strong></li>
+        <li>Proteção Civil: <strong>217 500 700</strong></li>
+        <li>SNS 24: <strong>808 24 24 24</strong></li>
+      </ul>
+      <hr/>
+      <p class="small">Open source · MIT License · Powered by Ollama + Leaflet + OSM</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MODAL: CONFIGURAR OLLAMA
+═══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalOllama">
+  <div class="modal">
+    <h3>⚙ Configurar LUMIN AI</h3>
+    <p>Introduz o endereço do teu servidor <strong>Ollama</strong> na rede local.<br/>
+    Instala em: <a href="https://ollama.com" target="_blank">ollama.com</a></p>
+
+    <label>URL do Ollama</label>
+    <input type="text" id="ollamaUrl" placeholder="http://192.168.1.100:11434" />
+
+    <label>Modelo (ex: mistral, llama3, tinyllama)</label>
+    <input type="text" id="ollamaModel" placeholder="mistral" />
+
+    <div class="modal-btns">
+      <button id="btnTestOllama">🔌 Testar ligação</button>
+      <button id="btnSaveOllama" class="btn-primary">Guardar</button>
+      <button id="btnCloseModal" class="btn-ghost">Cancelar</button>
+    </div>
+    <p id="ollamaTestResult" class="test-result"></p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MODAL: FILTROS
+═══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modalFilter">
+  <div class="modal">
+    <h3>🗂 Filtrar Pontos</h3>
+    <div class="filter-grid" id="filterGrid"></div>
+    <div class="modal-btns">
+      <button id="btnApplyFilter" class="btn-primary">Aplicar</button>
+      <button id="btnCloseFilter" class="btn-ghost">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- POI detail popup (custom) -->
+<div class="poi-detail" id="poiDetail" style="display:none">
+  <button class="close-btn" id="closePoiDetail">✕</button>
+  <div id="poiDetailContent"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
